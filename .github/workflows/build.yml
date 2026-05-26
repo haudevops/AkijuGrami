@@ -78,7 +78,6 @@ jobs:
           key:             ${{ secrets.SSH_PRIVATE_KEY }}
           port:            22
           command_timeout: 10m
-          request_pty:     true
           script: |
             DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}"
             REPO_URL="https://x-access-token:${{ secrets.MY_DEPLOY_TOKEN }}@github.com/${{ github.repository }}.git"
@@ -121,20 +120,23 @@ jobs:
 
             # 5. Restart bot
             echo ">>> Restart bot..."
-            pkill -f "run_telegram_bot.py" 2>/dev/null || true
-            sleep 1
-            # setsid + disown: tách hoàn toàn khỏi SSH session/PTY
-            setsid nohup python3 run_telegram_bot.py >> bot.log 2>&1 </dev/null &
-            BOT_PID=$!
-            disown $BOT_PID
-            sleep 2
+            # Dùng script con để tách hoàn toàn khỏi SSH session hiện tại
+            # Tránh pkill trực tiếp trong session gây ngắt SSH
+            bash -c '
+              pkill -f "run_telegram_bot.py" 2>/dev/null || true
+              sleep 2
+              nohup python3 '"$DEPLOY_PATH"'/run_telegram_bot.py >> '"$DEPLOY_PATH"'/bot.log 2>&1 &
+              echo $! > '"$DEPLOY_PATH"'/bot.pid
+            ' &
+            sleep 4
 
             # 6. Xác nhận
             echo ">>> Kiểm tra bot..."
-            if kill -0 $BOT_PID 2>/dev/null || pgrep -f "run_telegram_bot.py" > /dev/null; then
+            if pgrep -f "run_telegram_bot.py" > /dev/null; then
+              BOT_PID=$(pgrep -f "run_telegram_bot.py" | head -1)
               echo "Deploy OK — Bot PID: $BOT_PID"
             else
               echo "Bot chưa start, xem log:"
-              tail -30 bot.log
+              tail -30 "$DEPLOY_PATH/bot.log"
               exit 1
             fi
