@@ -1,0 +1,21 @@
+[Unit]
+Description=AkijuGrami Telegram Bot
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Thay bằng user thực tế trên VPS của bạn (không dùng root nếu được)
+User=root
+WorkingDirectory=%DEPLOY_PATH%
+ExecStart=/usr/bin/python3 %DEPLOY_PATH%/run_telegram_bot.py
+Restart=always
+RestartSec=5
+StandardOutput=append:%DEPLOY_PATH%/bot.log
+StandardError=append:%DEPLOY_PATH%/bot.log
+
+# Load .env file
+EnvironmentFile=%DEPLOY_PATH%/.env
+
+[Install]
+WantedBy=multi-user.target

@@ -118,25 +118,18 @@ jobs:
             fi
             echo ">>> .env OK"
 
-            # 5. Restart bot
+            # 5. Restart bot via systemd (clean, no SSH session issues)
             echo ">>> Restart bot..."
-            # Dùng script con để tách hoàn toàn khỏi SSH session hiện tại
-            # Tránh pkill trực tiếp trong session gây ngắt SSH
-            bash -c '
-              pkill -f "run_telegram_bot.py" 2>/dev/null || true
-              sleep 2
-              nohup python3 '"$DEPLOY_PATH"'/run_telegram_bot.py >> '"$DEPLOY_PATH"'/bot.log 2>&1 &
-              echo $! > '"$DEPLOY_PATH"'/bot.pid
-            ' &
-            sleep 4
+            systemctl restart akiju-bot
+            sleep 3
 
             # 6. Xác nhận
             echo ">>> Kiểm tra bot..."
-            if pgrep -f "run_telegram_bot.py" > /dev/null; then
-              BOT_PID=$(pgrep -f "run_telegram_bot.py" | head -1)
-              echo "Deploy OK — Bot PID: $BOT_PID"
+            if systemctl is-active --quiet akiju-bot; then
+              echo "Deploy OK — Bot is running"
+              systemctl status akiju-bot --no-pager -l | tail -10
             else
               echo "Bot chưa start, xem log:"
-              tail -30 "$DEPLOY_PATH/bot.log"
+              journalctl -u akiju-bot -n 30 --no-pager
               exit 1
             fi
