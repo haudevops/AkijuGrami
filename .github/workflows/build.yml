@@ -88,7 +88,7 @@ jobs:
 
             if [ ! -d ".git" ]; then
               # Thư mục đã có (vd chứa .env) nhưng chưa có git → init tại chỗ
-              git init
+              git init -b main
               git remote add origin "$REPO_URL"
               git fetch origin
               git reset --hard origin/main
@@ -101,8 +101,7 @@ jobs:
               [ -f "/tmp/.env_backup" ] && cp /tmp/.env_backup .env
             fi
 
-            # 2. Cài dependencies (bỏ qua mọi warning)
-            python3 -m pip install -r requirements.txt -q 2>/dev/null || \
+            # 2. Cài dependencies
             python3 -m pip install -r requirements.txt
 
             # 3. Tạo thư mục data
