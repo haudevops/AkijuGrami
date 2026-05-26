@@ -1,4 +1,4 @@
-name: CI / Build & Test
+name: CI / Build & Deploy
 
 on:
   push:
@@ -7,7 +7,12 @@ on:
     branches: [main, master]
 
 jobs:
+  # ─────────────────────────────────────────────
+  # JOB 1: Build & Test
+  # Chạy trên mọi push và pull_request
+  # ─────────────────────────────────────────────
   build:
+    name: Build & Test
     runs-on: ubuntu-latest
 
     env:
@@ -53,3 +58,73 @@ jobs:
         run: pytest tests/ -v --tb=short
         env:
           PYTHONPATH: ${{ github.workspace }}
+
+  # ─────────────────────────────────────────────
+  # JOB 2: Deploy to Production
+  # Chỉ chạy khi push lên main/master VÀ build pass
+  # ─────────────────────────────────────────────
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: build                          # bắt buộc build pass mới deploy
+    if: github.event_name == 'push'       # không deploy khi chỉ là pull_request
+
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host:     ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key:      ${{ secrets.SSH_PRIVATE_KEY }}
+          port:     22
+          script: |
+            DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}"
+            REPO_URL="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+
+            # 1. Clone lần đầu hoặc pull code mới
+            mkdir -p "$DEPLOY_PATH"
+            cd "$DEPLOY_PATH"
+
+            if [ ! -d ".git" ]; then
+              # Thư mục đã có (vd chứa .env) nhưng chưa có git → init tại chỗ
+              git init
+              git remote add origin "$REPO_URL"
+              git fetch origin
+              git reset --hard origin/main
+            else
+              # Đã có git → chỉ cần pull
+              [ -f ".env" ] && cp .env /tmp/.env_backup
+              git remote set-url origin "$REPO_URL"
+              git fetch origin
+              git reset --hard origin/main
+              [ -f "/tmp/.env_backup" ] && cp /tmp/.env_backup .env
+            fi
+
+            # 2. Cài dependencies (bỏ qua mọi warning)
+            python3 -m pip install -r requirements.txt -q 2>/dev/null || \
+            python3 -m pip install -r requirements.txt
+
+            # 3. Tạo thư mục data
+            mkdir -p data
+
+            # 4. Kiểm tra .env
+            if [ ! -f ".env" ]; then
+              echo "ERROR: Chưa có file .env trên VPS!"
+              echo "Chạy lệnh này trên VPS trước: nano $DEPLOY_PATH/.env"
+              exit 1
+            fi
+
+            # 5. Restart bot
+            pkill -f "run_telegram_bot.py" 2>/dev/null || true
+            sleep 2
+            nohup python3 run_telegram_bot.py >> bot.log 2>&1 &
+            sleep 3
+
+            # 6. Xác nhận
+            if pgrep -f "run_telegram_bot.py" > /dev/null; then
+              echo "Deploy OK — Bot PID: $(pgrep -f run_telegram_bot.py)"
+            else
+              echo "Bot chưa start, xem log:"
+              tail -30 bot.log
+              exit 1
+            fi
