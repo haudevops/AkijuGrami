@@ -1,4 +1,4 @@
-name: CI / Build & Test
+name: CI / Build & Deploy
 
 on:
   push:
@@ -7,7 +7,12 @@ on:
     branches: [main, master]
 
 jobs:
+  # ─────────────────────────────────────────────
+  # JOB 1: Build & Test
+  # Chạy trên mọi push và pull_request
+  # ─────────────────────────────────────────────
   build:
+    name: Build & Test
     runs-on: ubuntu-latest
 
     env:
@@ -53,3 +58,41 @@ jobs:
         run: pytest tests/ -v --tb=short
         env:
           PYTHONPATH: ${{ github.workspace }}
+
+  # ─────────────────────────────────────────────
+  # JOB 2: Deploy to Production
+  # Chỉ chạy khi push lên main/master VÀ build pass
+  # ─────────────────────────────────────────────
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: build                          # bắt buộc build pass mới deploy
+    if: github.event_name == 'push'       # không deploy khi chỉ là pull_request
+
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host:     ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key:      ${{ secrets.SSH_PRIVATE_KEY }}
+          port:     ${{ secrets.SSH_PORT || 22 }}
+          script: |
+            set -e
+            cd ${{ secrets.DEPLOY_PATH }}
+
+            echo ">>> Pull code mới..."
+            git pull origin main
+
+            echo ">>> Cập nhật dependencies..."
+            pip install -r requirements.txt --quiet
+
+            echo ">>> Restart bot service..."
+            if systemctl is-active --quiet ai-bot; then
+              sudo systemctl restart ai-bot
+            else
+              pkill -f "run_telegram_bot.py" || true
+              nohup python run_telegram_bot.py >> bot.log 2>&1 &
+            fi
+
+            echo ">>> Deploy hoàn tất!"
