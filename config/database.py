@@ -8,18 +8,27 @@ config = get_config()
 
 class Database:
     """SQLite Database Manager"""
-    
+
     def __init__(self, db_path: str = None):
         self.db_path = db_path or config.DB_PATH
+        # :memory: cần một connection duy nhất — mỗi lần connect() tạo DB mới
+        self._conn = (
+            sqlite3.connect(":memory:", check_same_thread=False)
+            if self.db_path == ":memory:"
+            else None
+        )
         self.init_db()
-    
+
     def get_connection(self):
         """Lấy database connection"""
+        if self._conn is not None:
+            return self._conn
         return sqlite3.connect(self.db_path)
-    
+
     def init_db(self):
         """Khởi tạo cơ sở dữ liệu"""
-        Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+        if self.db_path != ":memory:":
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         
         with self.get_connection() as conn:
             cursor = conn.cursor()
