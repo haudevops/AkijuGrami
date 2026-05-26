@@ -81,7 +81,7 @@ jobs:
           request_pty:     true
           script: |
             DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}"
-            REPO_URL="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+            REPO_URL="https://x-access-token:${{ secrets.MY_DEPLOY_TOKEN }}@github.com/${{ github.repository }}.git"
 
             # 1. Clone lần đầu hoặc pull code mới
             mkdir -p "$DEPLOY_PATH"
