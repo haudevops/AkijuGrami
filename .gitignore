@@ -1,0 +1,29 @@
+# ── Secrets ───────────────────────────────────────────────
+.env
+.env.*
+
+# ── Python ────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+
+# ── Virtual environment ───────────────────────────────────
+venv/
+.venv/
+env/
+
+# ── Database (runtime data) ───────────────────────────────
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# ── Logs & PID ────────────────────────────────────────────
+*.log
+*.pid
+
+# ── OS / Editor ───────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
