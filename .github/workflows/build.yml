@@ -122,14 +122,17 @@ jobs:
             # 5. Restart bot
             echo ">>> Restart bot..."
             pkill -f "run_telegram_bot.py" 2>/dev/null || true
+            sleep 1
+            # setsid + disown: tách hoàn toàn khỏi SSH session/PTY
+            setsid nohup python3 run_telegram_bot.py >> bot.log 2>&1 </dev/null &
+            BOT_PID=$!
+            disown $BOT_PID
             sleep 2
-            nohup python3 run_telegram_bot.py >> bot.log 2>&1 &
-            sleep 3
 
             # 6. Xác nhận
             echo ">>> Kiểm tra bot..."
-            if pgrep -f "run_telegram_bot.py" > /dev/null; then
-              echo "Deploy OK — Bot PID: $(pgrep -f run_telegram_bot.py)"
+            if kill -0 $BOT_PID 2>/dev/null || pgrep -f "run_telegram_bot.py" > /dev/null; then
+              echo "Deploy OK — Bot PID: $BOT_PID"
             else
               echo "Bot chưa start, xem log:"
               tail -30 bot.log
