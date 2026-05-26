@@ -102,17 +102,30 @@ jobs:
             fi
 
             echo ">>> Cập nhật dependencies..."
-            python3 -m pip install -r requirements.txt --quiet
+            python3 -m pip install -r requirements.txt --quiet --break-system-packages
 
             echo ">>> Tạo thư mục data nếu chưa có..."
             mkdir -p data
 
+            echo ">>> Kiểm tra .env..."
+            if [ ! -f ".env" ]; then
+              echo "WARN: File .env chưa có trên server — bot sẽ không chạy được!"
+              echo "Hãy SSH vào VPS và tạo file .env thủ công."
+              exit 1
+            fi
+
             echo ">>> Restart bot service..."
-            if systemctl is-active --quiet ai-bot; then
-              sudo systemctl restart ai-bot
+            pkill -f "run_telegram_bot.py" || true
+            sleep 1
+            nohup python3 run_telegram_bot.py >> bot.log 2>&1 &
+            sleep 3
+
+            echo ">>> Kiểm tra bot đang chạy..."
+            if pgrep -f "run_telegram_bot.py" > /dev/null; then
+              echo "Bot đang chạy (PID: $(pgrep -f run_telegram_bot.py))"
             else
-              pkill -f "run_telegram_bot.py" || true
-              nohup python3 run_telegram_bot.py >> bot.log 2>&1 &
+              echo "WARN: Bot có vẻ chưa start — xem bot.log để debug"
+              tail -20 bot.log || true
             fi
 
             echo ">>> Deploy hoàn tất!"
