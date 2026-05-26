@@ -79,20 +79,34 @@ jobs:
           port:     ${{ secrets.SSH_PORT || 22 }}
           script: |
             set -e
-            cd ${{ secrets.DEPLOY_PATH }}
+            DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}"
+            REPO_URL="https://github.com/${{ github.repository }}.git"
+
+            # Clone lần đầu nếu thư mục chưa có
+            if [ ! -d "$DEPLOY_PATH/.git" ]; then
+              echo ">>> Thư mục chưa có, clone repo lần đầu..."
+              mkdir -p "$DEPLOY_PATH"
+              git clone "$REPO_URL" "$DEPLOY_PATH"
+            fi
+
+            cd "$DEPLOY_PATH"
 
             echo ">>> Pull code mới..."
-            git pull origin main
+            git fetch origin
+            git reset --hard origin/main
 
             echo ">>> Cập nhật dependencies..."
-            pip install -r requirements.txt --quiet
+            pip3 install -r requirements.txt --quiet
+
+            echo ">>> Tạo thư mục data nếu chưa có..."
+            mkdir -p data
 
             echo ">>> Restart bot service..."
             if systemctl is-active --quiet ai-bot; then
               sudo systemctl restart ai-bot
             else
               pkill -f "run_telegram_bot.py" || true
-              nohup python run_telegram_bot.py >> bot.log 2>&1 &
+              nohup python3 run_telegram_bot.py >> bot.log 2>&1 &
             fi
 
             echo ">>> Deploy hoàn tất!"
