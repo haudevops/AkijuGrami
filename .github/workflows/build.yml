@@ -82,16 +82,23 @@ jobs:
             REPO_URL="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
 
             # 1. Clone lần đầu hoặc pull code mới
-            if [ ! -d "$DEPLOY_PATH/.git" ]; then
-              git clone "$REPO_URL" "$DEPLOY_PATH"
+            mkdir -p "$DEPLOY_PATH"
+            cd "$DEPLOY_PATH"
+
+            if [ ! -d ".git" ]; then
+              # Thư mục đã có (vd chứa .env) nhưng chưa có git → init tại chỗ
+              git init
+              git remote add origin "$REPO_URL"
+              git fetch origin
+              git reset --hard origin/main
             else
-              cd "$DEPLOY_PATH"
+              # Đã có git → chỉ cần pull
+              [ -f ".env" ] && cp .env /tmp/.env_backup
               git remote set-url origin "$REPO_URL"
               git fetch origin
               git reset --hard origin/main
+              [ -f "/tmp/.env_backup" ] && cp /tmp/.env_backup .env
             fi
-
-            cd "$DEPLOY_PATH"
 
             # 2. Cài dependencies (bỏ qua mọi warning)
             python3 -m pip install -r requirements.txt -q 2>/dev/null || \
