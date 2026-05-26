@@ -76,56 +76,48 @@ jobs:
           host:     ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key:      ${{ secrets.SSH_PRIVATE_KEY }}
-          port:     ${{ secrets.SSH_PORT || 22 }}
+          port:     22
           script: |
-            set -e
             DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}"
             REPO_URL="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
 
-            # Clone lần đầu nếu thư mục chưa có
+            # 1. Clone lần đầu hoặc pull code mới
             if [ ! -d "$DEPLOY_PATH/.git" ]; then
-              echo ">>> Thư mục chưa có, clone repo lần đầu..."
-              mkdir -p "$DEPLOY_PATH"
               git clone "$REPO_URL" "$DEPLOY_PATH"
+            else
+              cd "$DEPLOY_PATH"
+              git remote set-url origin "$REPO_URL"
+              git fetch origin
+              git reset --hard origin/main
             fi
 
             cd "$DEPLOY_PATH"
 
-            echo ">>> Pull code mới..."
-            git remote set-url origin "$REPO_URL"
-            git fetch origin
-            git reset --hard origin/main
+            # 2. Cài dependencies (bỏ qua mọi warning)
+            python3 -m pip install -r requirements.txt -q 2>/dev/null || \
+            python3 -m pip install -r requirements.txt
 
-            echo ">>> Cài pip nếu chưa có..."
-            if ! command -v pip3 &>/dev/null; then
-              apt-get install -y python3-pip -qq
-            fi
-
-            echo ">>> Cập nhật dependencies..."
-            python3 -m pip install -r requirements.txt --quiet 2>&1 | grep -v "WARNING: Running pip"
-
-            echo ">>> Tạo thư mục data nếu chưa có..."
+            # 3. Tạo thư mục data
             mkdir -p data
 
-            echo ">>> Kiểm tra .env..."
+            # 4. Kiểm tra .env
             if [ ! -f ".env" ]; then
-              echo "WARN: File .env chưa có trên server — bot sẽ không chạy được!"
-              echo "Hãy SSH vào VPS và tạo file .env thủ công."
+              echo "ERROR: Chưa có file .env trên VPS!"
+              echo "Chạy lệnh này trên VPS trước: nano $DEPLOY_PATH/.env"
               exit 1
             fi
 
-            echo ">>> Restart bot service..."
-            pkill -f "run_telegram_bot.py" || true
-            sleep 1
+            # 5. Restart bot
+            pkill -f "run_telegram_bot.py" 2>/dev/null || true
+            sleep 2
             nohup python3 run_telegram_bot.py >> bot.log 2>&1 &
             sleep 3
 
-            echo ">>> Kiểm tra bot đang chạy..."
+            # 6. Xác nhận
             if pgrep -f "run_telegram_bot.py" > /dev/null; then
-              echo "Bot đang chạy (PID: $(pgrep -f run_telegram_bot.py))"
+              echo "Deploy OK — Bot PID: $(pgrep -f run_telegram_bot.py)"
             else
-              echo "WARN: Bot có vẻ chưa start — xem bot.log để debug"
-              tail -20 bot.log || true
+              echo "Bot chưa start, xem log:"
+              tail -30 bot.log
+              exit 1
             fi
-
-            echo ">>> Deploy hoàn tất!"
