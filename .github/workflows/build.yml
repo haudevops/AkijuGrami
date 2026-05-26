@@ -1,0 +1,55 @@
+name: CI / Build & Test
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    env:
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_PATH: ./data/ao_memory.db
+      AI_MODEL: gemini
+      GEMINI_MODEL: gemini-3.5-flash
+      LOG_LEVEL: INFO
+      DEBUG: "False"
+      ENVIRONMENT: production
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Create data directory
+        run: mkdir -p data
+
+      - name: Lint (syntax check)
+        run: |
+          python -m py_compile config/__init__.py
+          python -m py_compile config/database.py
+          python -m py_compile config/logger.py
+          python -m py_compile ai_core/__init__.py
+          python -m py_compile ai_core/chatbot.py
+          python -m py_compile telegram_bot/__init__.py
+          python -m py_compile api/__init__.py
+          python -m py_compile run_telegram_bot.py
+          python -m py_compile run_api_server.py
+
+      - name: Run tests
+        run: pytest tests/ -v --tb=short
+        env:
+          PYTHONPATH: ${{ github.workspace }}
