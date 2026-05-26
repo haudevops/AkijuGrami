@@ -78,6 +78,7 @@ jobs:
           key:             ${{ secrets.SSH_PRIVATE_KEY }}
           port:            22
           command_timeout: 10m
+          request_pty:     true
           script: |
             DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}"
             REPO_URL="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
@@ -102,25 +103,31 @@ jobs:
             fi
 
             # 2. Cài dependencies
+            echo ">>> Cài dependencies..."
             python3 -m pip install -r requirements.txt
+            echo ">>> Dependencies OK"
 
             # 3. Tạo thư mục data
+            echo ">>> Tạo data dir..."
             mkdir -p data
 
             # 4. Kiểm tra .env
+            echo ">>> Kiểm tra .env..."
             if [ ! -f ".env" ]; then
               echo "ERROR: Chưa có file .env trên VPS!"
-              echo "Chạy lệnh này trên VPS trước: nano $DEPLOY_PATH/.env"
               exit 1
             fi
+            echo ">>> .env OK"
 
             # 5. Restart bot
+            echo ">>> Restart bot..."
             pkill -f "run_telegram_bot.py" 2>/dev/null || true
             sleep 2
             nohup python3 run_telegram_bot.py >> bot.log 2>&1 &
             sleep 3
 
             # 6. Xác nhận
+            echo ">>> Kiểm tra bot..."
             if pgrep -f "run_telegram_bot.py" > /dev/null; then
               echo "Deploy OK — Bot PID: $(pgrep -f run_telegram_bot.py)"
             else
