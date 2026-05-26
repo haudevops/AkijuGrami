@@ -80,7 +80,7 @@ jobs:
           script: |
             set -e
             DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}"
-            REPO_URL="https://github.com/${{ github.repository }}.git"
+            REPO_URL="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
 
             # Clone lần đầu nếu thư mục chưa có
             if [ ! -d "$DEPLOY_PATH/.git" ]; then
@@ -92,6 +92,7 @@ jobs:
             cd "$DEPLOY_PATH"
 
             echo ">>> Pull code mới..."
+            git remote set-url origin "$REPO_URL"
             git fetch origin
             git reset --hard origin/main
 
