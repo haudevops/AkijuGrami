@@ -1,4 +1,4 @@
-from ai_core import GeminiEngine
+from ai_core import GeminiEngine, GroqEngine, FallbackEngine
 from config import get_config
 from config.database import db
 from config.logger import get_logger
@@ -8,65 +8,41 @@ config = get_config()
 
 
 class ChatbotAI:
-    """Main Chatbot AI Engine — dùng Google Gemini"""
-
     def __init__(self):
-        self.gemini = GeminiEngine(
+        gemini = GeminiEngine(
             api_key=config.GEMINI_API_KEY,
             model_name=config.GEMINI_MODEL,
         )
+        groq = GroqEngine(
+            api_key=config.GROQ_API_KEY,
+            model_name=config.GROQ_MODEL,
+        )
+        self.ai = FallbackEngine(gemini=gemini, groq=groq)
         self.db = db
 
     def process_message(self, user_id: str, user_message: str) -> str:
-        """
-        Xử lý tin nhắn từ người dùng, gọi Gemini và lưu vào ao_memory.db.
-
-        Args:
-            user_id: ID người dùng (Telegram user id).
-            user_message: Nội dung tin nhắn.
-
-        Returns:
-            Phản hồi từ Gemini.
-        """
         try:
-            # Lấy lịch sử gần nhất để làm context (5 lượt trước)
             history = self.db.get_conversation_history(user_id, limit=5)
-
-            # Gọi Gemini API
-            response = self.gemini.chat(user_message, history=history)
-
-            # Ghi nhận vào ao_memory.db
+            response, provider = self.ai.chat(user_message, history=history)
             self.db.save_conversation(user_id, user_message, response)
-
-            logger.debug(
-                f"User {user_id} | Msg: {user_message[:60]} | "
-                f"Response: {response[:60]}"
-            )
+            logger.debug(f"[{provider.upper()}] {user_id}: {user_message[:50]}")
             return response
-
         except ValueError as e:
-            # API key chưa cấu hình
-            logger.error(f"Cấu hình Gemini sai: {e}")
-            return (
-                "⚠️ Bot chưa được cấu hình API key. "
-                "Vui lòng liên hệ admin để thiết lập GEMINI_API_KEY."
-            )
+            logger.error(f"Config error: {e}")
+            return "⚠️ Bot chưa được cấu hình API key. Liên hệ admin."
         except Exception as e:
-            logger.error(f"Lỗi xử lý tin nhắn từ {user_id}: {e}")
-            return "Xin lỗi, có lỗi xảy ra. Vui lòng thử lại sau!"
+            logger.error(f"Both AI engines failed for {user_id}: {e}")
+            return "Xin lỗi, cả hai AI đang gặp sự cố. Vui lòng thử lại sau!"
 
     def learn(self, keyword: str, response: str):
-        """Thêm kiến thức thủ công vào knowledge base"""
         try:
             self.db.add_knowledge(keyword, response)
-            logger.info(f"Learned: {keyword} -> {response}")
+            logger.info(f"Learned: {keyword}")
         except Exception as e:
-            logger.error(f"Lỗi khi học: {e}")
+            logger.error(f"Learn error: {e}")
 
     def get_conversation_history(self, user_id: str, limit: int = 5) -> list:
-        """Lấy lịch sử hội thoại của user từ ao_memory.db"""
         return self.db.get_conversation_history(user_id, limit)
 
 
-# Global chatbot instance
 chatbot = ChatbotAI()

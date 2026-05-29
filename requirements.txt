@@ -5,6 +5,9 @@ requests==2.32.3
 # Google Gemini AI
 google-genai>=1.0.0
 
+# Groq AI (fallback)
+groq>=0.9.0
+
 # Telegram Bot
 python-telegram-bot==22.1
 
