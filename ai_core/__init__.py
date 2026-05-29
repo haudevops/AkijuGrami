@@ -19,7 +19,7 @@ GEMINI_FALLBACK_ERRORS = (
 
 
 class GeminiEngine:
-    def __init__(self, api_key: str, model_name: str = "gemini-1.5-flash"):
+    def __init__(self, api_key: str, model_name: str = "gemini-2.0-flash"):
         if not api_key:
             raise ValueError("GEMINI_API_KEY chưa được thiết lập.")
         self.client = genai.Client(api_key=api_key)
@@ -47,7 +47,7 @@ class GeminiEngine:
 
 
 class GroqEngine:
-    def __init__(self, api_key: str, model_name: str = "llama3-8b-8192"):
+    def __init__(self, api_key: str, model_name: str = "llama-3.1-8b-instant"):
         if not api_key:
             raise ValueError("GROQ_API_KEY chưa được thiết lập.")
         self.client = Groq(api_key=api_key)
