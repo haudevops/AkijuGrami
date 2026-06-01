@@ -11,7 +11,13 @@ class Config:
     # Telegram
     TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "")
     TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
-    
+
+    # Zalo Bot Manager
+    ZALO_BOT_TOKEN = os.getenv("ZALO_BOT_TOKEN", "")
+    ZALO_BOT_SECRET = os.getenv("ZALO_BOT_SECRET", "")
+    ZALO_WEBHOOK_HOST = os.getenv("ZALO_WEBHOOK_HOST", "0.0.0.0")
+    ZALO_WEBHOOK_PORT = int(os.getenv("ZALO_WEBHOOK_PORT", 5002))
+
     # AI Settings
     AI_MODEL = os.getenv("AI_MODEL", "gemini")
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
