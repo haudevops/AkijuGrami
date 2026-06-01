@@ -16,7 +16,7 @@ Một framework AI đầy đủ được xây dựng bằng Python 3.14.4, hỗ 
 ### 1. Cài đặt môi trường
 
 ```bash
-python3.14 -m venv venv
+python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 python -m spacy download en_core_web_sm
